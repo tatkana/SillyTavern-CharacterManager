@@ -1,0 +1,8 @@
+# 2026-12-23 配布対象のみ追跡
+/*
+!/.gitignore
+!/index.js
+!/style.css
+!/manifest.json
+!/README.md
+!/LICENSE.txt

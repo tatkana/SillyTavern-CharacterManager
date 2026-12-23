@@ -1,0 +1,10 @@
+{
+  "display_name": "tatkana Lab キャラクターマネージャー",
+  "loading_order": 99,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "tatkana Lab",
+  "version": "1.5.1"
+}

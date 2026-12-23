@@ -1,0 +1,30 @@
+/* 2026-12-21 追加 */
+#tatkanaCM .cmPanel{display:grid;gap:10px;padding:12px 6px;grid-template-columns:minmax(0,1fr)}
+#tatkanaCM .cmLine{display:flex;align-items:center;gap:8px}
+#tatkanaCM select{min-width:0;width:100%;margin:4px 0;padding:6px}
+#tatkanaCM button{white-space:nowrap;width:auto}
+#tatkanaCM #tcFields label{display:block;font-size:.93em;margin:6px 0}
+#tatkanaCM #tcFields label:is(:nth-child(2),:nth-child(6)){border-top:1px solid #8886;padding-top:12px;margin-top:12px}
+#tatkanaCM #tcSave{background:#125b55;color:white}
+#tatkanaCM #tcStatus{font-size:.88em;overflow-wrap:anywhere}
+#tatkanaCM small{opacity:.8;overflow-wrap:anywhere}
+/* 2026-12-21 修正 本体のラベル表示指定より優先 */
+#tatkanaCM #tcFields [hidden]{display:none!important}
+#tatkanaCM #tcBrowse:not([hidden]){display:flex;justify-content:center;width:100%;padding:9px;background:#125b55;color:white}
+#tatkanaCM #tcFields img:not([hidden]){display:block}
+
+/* 2026-12-21 追加 単独画像変換 */
+#tatkanaCM [hidden]{display:none!important}
+#tatkanaCM .cmLine button[aria-pressed]{flex:1;padding:8px 3px}
+#tatkanaCM button[aria-pressed=true],#tatkanaCM #pureRun{background:#125b55;color:white}
+#tatkanaCM #tcPure{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 6px}
+#tatkanaCM #tcPure :is(button,img,input,textarea){width:100%;max-width:100%}
+#tatkanaCM #tcPure img{max-height:420px;object-fit:contain}
+#tatkanaCM #tcPure button{justify-content:center;padding:8px}
+#tatkanaCM #tcPure button:disabled{opacity:.5}
+#tatkanaCM #tcPure a{text-align:center;text-decoration:underline}
+
+/* 2026-12-21 追加 グループ連携 */
+#tcGroupConvert{border-top:1px solid #8886;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-top:12px}
+#tatkanaCM #tcGroupConvert button{white-space:normal}
+#tatkanaCM #tcSendExact:not(:disabled){background:#145d56;color:white}
