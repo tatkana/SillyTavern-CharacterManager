@@ -1,6 +1,6 @@
 # SillyTavern Character Manager
 
-tatkana Lab · 2.0.0-beta.1 · 2026-12-23
+tatkana Lab · 2.0.0-beta.2 · 2026-12-23
 
 標準の SillyTavern 1.19.1 向けローカルPC用拡張です。本体ファイルの編集、サーバープラグイン、Multi-Model Chat（MMC）は不要です。会話・音声・画像のサービスは別途用意してください。
 
@@ -26,6 +26,7 @@ tatkana Lab · 2.0.0-beta.1 · 2026-12-23
 - 標準の画像生成で ComfyUI（standard）を選び、http://127.0.0.1:8188 と共通ワークフローを設定します。通常の /sd で動作確認後、キャラの画風や参照元を設定します。例　`/sd 玲奈が浜辺を散歩、アニメ風`
 - 候補取得と画像登録にはブラウザからComfyUIに直接アクセスします。CORSで拒否される場合はComfyUIの起動引数に `--enable-cors-header http://127.0.0.1:8000` を追加してください。許可元は実際に開いているSillyTavernのオリジンに合わせ、ワイルドカードは避けてください。候補がなくても既存のinputファイル名は手入力できます。
 - モデル名は拡散モデルに U:、チェックポイントに C: を付けます。参照強度は高いほど構図を保ちます。参照にはLoadImageが1個、強度変更には数値denoiseのKSamplerが1個必要です。
+- 直接登録が拒否される環境では、画像を先に ComfyUI/input 直下に置きます。「画像だけ変換」でそのファイルを開き、「ComfyUIのinput直下から選んだ画像をそのまま使用」にチェックします。ブラウザから実パスは確認できません。変換対象はサーバー上の同名ファイルです。キャラ設定では「ComfyUI input の画像」にファイル名を入力します。
 - 「画像だけ変換」はPCの画像と指示を使います。変換強度は高いほど描き直します。グループに適用するとそのグループの /sd で同じ設定を使えます。通常の /sd に戻す操作で解除します。
 - 同梱の reference.json が tatkana_Z-Image_参照画像.json として働きます。ComfyUIのworkflowフォルダーへのコピーは不要です。UNET・CLIP・VAEのモデル本体は含みません。使用前に unet_name、clip_name、vae_name を手元のComfyUIの相対ファイル名に合わせてください。個別の画像モデル指定は「画像だけ変換」には適用されません。
 
@@ -35,12 +36,12 @@ tatkana Lab · 2.0.0-beta.1 · 2026-12-23
 
 ## 検証と制限
 
-標準 1.19.1（210c84f12）で読み込み・保存表示・TTSプロバイダー選択を確認しました。模擬グループと模擬APIでモデル切替、実験モード、反復再試行、通常送信への復帰、画像ワークフローの差し替え、単独変換の結果表示を確認しました。実モデルによる応答・音声・画像と長時間の自動会話は未検証です。
+標準 1.19.1（210c84f12）で読み込み・保存表示・TTSプロバイダー選択を確認しました。模擬グループと模擬APIでモデル切替、実験モード、反復再試行、通常送信への復帰、画像ワークフローの差し替え、単独変換の結果表示を確認しました。実機ではMMCなしのグループでMuse-Glimmer、Gemma、Qwenの各1回答と、Irodoriで3人のMP3生成、再起動時の設定復元を確認しました。ComfyUI inputの画像で /sd（512×512）と「画像だけ変換」（736×1104）の実生成を確認しました。直接アップロードは検証環境のCORS制限で未確認です。長時間の自動会話と声の類似度は未評価です。
 
 標準イベントに加えて、ページ内の fetch と /sd コールバックを実行中だけラップします。対象APIの仕様変更、他の拡張による同じ処理の変更、並行画像生成には注意してください。画像生成は1件ずつ実行してください。
 
 ## English
 
-Local-only beta for stock SillyTavern 1.19.1. Extract into data/default-user/extensions/tatkana-manager and reload. No core patches or MMC required. Local Ollama Generic text completion, ComfyUI and an Irodori bridge are separate services. Tested with simulated backend responses only.
+Local-only beta for stock SillyTavern 1.19.1. Extract into data/default-user/extensions/tatkana-manager and reload. No core patches or MMC required. Local Ollama Generic text completion, ComfyUI and an Irodori bridge are separate services. Tested locally with three Ollama models and an Irodori bridge. Long unattended sessions remain untested.
 
 License: AGPL-3.0 (LICENSE.txt).

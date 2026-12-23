@@ -35,6 +35,10 @@ export async function installVoice(ctx,voice){
             yield response;
         }
     }
-    registerTtsProvider(providerName,LocalVoice);
+    const s=ctx().extensionSettings.tts;
+    const restore=s?.currentProvider===providerName;
+    if(restore)delete s.currentProvider;
+    try{registerTtsProvider(providerName,LocalVoice);}
+    finally{if(restore)s.currentProvider=providerName;}
 }
 

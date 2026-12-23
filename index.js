@@ -161,7 +161,7 @@ function mountPure(box){
  p.innerHTML=`<small>キャラ設定・会話履歴は使いません。画像はローカルのComfyUIに保存されます。</small>
  <input type="file" hidden accept="image/png,image/jpeg,image/webp">
  <button type="button" class="menu_button" id="pureOpen">PCの画像を開く…</button>
- <img hidden alt="元画像">
+ <label><input type="checkbox" id="tcInPlace"> ComfyUIのinput直下から選んだ画像をそのまま使用（再登録しない）</label><img hidden alt="元画像">
  <label>画風<select id="pureStyle"><option value="anime">フルカラーアニメ</option><option value="watercolor">水彩画</option><option value="photo">実写風</option><option value="custom">自由入力のみ</option></select></label>
  <label>追加の指示<textarea class="text_pole" rows="2" placeholder="任意。例：背景を夕焼けに"></textarea></label>
  <label>変換強度　<output>72%</output><input type="range" min="5" max="95" value="72"><small>低いほど元画像に近く、高いほど描き直します。</small></label>
@@ -205,7 +205,7 @@ function mountPure(box){
  const config={mode,extra,amount:Number(range.value),w:src.naturalWidth,h:src.naturalHeight,styleName:q('select').selectedOptions[0].text};
  busy(true);
  try{
- config.ref=await upload(src.src);
+ config.ref=await resolveSource();
  if(group()?.id!==g.id)throw Error('対象グループが変わりました。もう一度適用してください');
  (db().groupImages??={})[g.id]=config;save();status.textContent=g.name+' に適用しました';
  }catch(e){status.textContent=e.message;}finally{busy(false);}
@@ -229,15 +229,24 @@ function mountPure(box){
  return postImage(result.data,extra||v.styleName,quiet);
  };
 
+ // 2026-12-23 CORSを変更せず、input直下の画像を明示的に選んで使えるようにする。
+ const existing=q('#tcInPlace');
+ const resolveSource=async()=>{
+  if(!existing.checked)return upload(src.src);
+  const name=src.dataset.filename;
+  if(!name||/[\\/:]/.test(name)||! /\.(png|jpe?g|webp)$/i.test(name))throw Error('input直下の画像を選んでください');
+  return name;
+ };
+ existing.onchange=()=>{clear();redraw();status.textContent=existing.checked?'input直下の同名ファイルを使用します。選択した画像と同じことを確認してください。':'';};
  const clear=()=>{posted=false;dst.hidden=link.hidden=true;dst.removeAttribute('src');link.removeAttribute('href');};
  const busy=v=>{working=v;for(const x of p.querySelectorAll('button,input,select,textarea'))x.disabled=v;go.disabled=v||src.hidden;redraw();};
  q('#pureOpen').onclick=()=>file.click();
- q('#pureReset').onclick=()=>{clear();src.hidden=true;src.removeAttribute('src');file.value='';q('textarea').value='';status.textContent='';go.disabled=true;redraw();};
+ q('#pureReset').onclick=()=>{clear();existing.checked=false;src.hidden=true;src.removeAttribute('src');file.value='';q('textarea').value='';status.textContent='';go.disabled=true;redraw();};
  range.oninput=()=>q('output').textContent=range.value+'%';
  file.onchange=async()=>{
  const f=file.files[0];if(!f)return;
  busy(true);clear();src.hidden=true;status.textContent='読み込み中…';
- try{await display(src,await raster(f));src.hidden=false;status.textContent=f.name;}
+ try{await display(src,await raster(f));src.dataset.filename=f.name;src.hidden=false;status.textContent=f.name+(existing.checked?'（input直下の同名画像を使用）':'');}
  catch(e){status.textContent=e.message;}
  finally{file.value='';busy(false);}
  };
@@ -253,7 +262,7 @@ function mountPure(box){
  try{
  const template=await post('workflow',{file_name:refFlow});
  const graph=pureGraph(template,'',src.naturalWidth,src.naturalHeight,q('select').value,q('textarea').value,range.value,crypto.getRandomValues(new Uint32Array(1))[0]);
- graph[60].inputs.image=await upload(src.src);
+ graph[60].inputs.image=await resolveSource();
  const result=await post('generate',{url:'http://127.0.0.1:8188',prompt:JSON.stringify({prompt:graph})});
  await display(dst,'data:image/png;base64,'+result.data);
  resultCaption=q('textarea').value.trim()||q('select').selectedOptions[0].text;link.href=dst.src;link.download='tatkana_'+Date.now()+'.png';dst.hidden=link.hidden=false;status.textContent='変換完了';
@@ -271,7 +280,7 @@ function mount(){
  init();
  const box=document.createElement('div');
  box.id='tatkanaCM';
- box.innerHTML=`<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>⚗ キャラクターマネージャー 2.0.0-beta.1</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
+ box.innerHTML=`<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>⚗ キャラクターマネージャー 2.0.0-beta.2</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
  <div class="inline-drawer-content"><div class="cmPanel">
  <div class="cmLine"><select id="tcWho"></select><button class="menu_button" id="tcRefresh">再読込</button></div>
  <small id="tcId"></small><div id="tcFields"></div>
@@ -456,7 +465,13 @@ jQuery(()=>{
  mount();
  installChat(ctx,mm);
  installImages(api);
- installVoice(ctx,voice).catch(e=>console.warn('[tatkana] TTS未登録',e));
+
 });
 
 
+
+// 2026-12-23 標準TTSが保存済みのプロバイダーを復元する前に登録。
+export async function registerVoice(){
+ if(ext().disabledExtensions?.includes('tts'))return;
+ try{await installVoice(ctx,voice);}catch(e){console.warn('[tatkana] TTS未登録',e);}
+}
