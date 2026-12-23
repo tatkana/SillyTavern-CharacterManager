@@ -1,9 +1,14 @@
+// 2026-12-23 独立版。旧本体固有のAPIを削除。
+import {installChat} from './chat.js';
+import {providerName,installVoice} from './voice.js';
+import {installImages,upload,postImage,candidates,loadTemplate} from './images.js';
 // 2026-12-21 追加 tatkana Lab キャラクターマネージャー
 const ctx=()=>SillyTavern.getContext();
 const ext=()=>ctx().extensionSettings;
 const save=()=>ctx().saveSettingsDebounced();
 const db=()=>ext().tatkanaCM??={cards:{},archive:[]};
-const mm=()=>ext().multi_model_chat?.characterProfiles;
+// 2026-12-23 変更 MMCが未導入の場合は拡張独自の割り当てを使用。
+const mm=()=>ext().multi_model_chat?.characterProfiles??(db().profiles??={});
 const card=a=>db().cards[a];
 function init(){
  if(!ctx().characters?.length)return;
@@ -53,7 +58,7 @@ function voice(j){
  const r=card(a);
  if(r?.sound==='off')return 'disabled';
  const t=ext().tts;
- if(r?.sound!=='on'||t.currentProvider!=='OpenAI Compatible'||t[t.currentProvider]?.provider_endpoint!=='http://127.0.0.1:17864/v1/audio/speech')return;
+ if(r?.sound!=='on'||t?.currentProvider!==providerName && (t?.currentProvider!=='OpenAI Compatible'||t[t.currentProvider]?.provider_endpoint!=='http://127.0.0.1:17864/v1/audio/speech'))return;
  return 'cm1:'+JSON.stringify([r.audio,r.ttsModel||'',r.ttsFlow||'']);
 }
 // 2026-12-21 変更 名前指定を優先し、画風と容姿をリクエスト単位で保持
@@ -89,11 +94,6 @@ async function raster(blob){
  const g=canvas.getContext('2d');g.fillStyle='#eeeeee';g.fillRect(0,0,canvas.width,canvas.height);g.drawImage(bitmap,0,0,canvas.width,canvas.height);
  return canvas.toDataURL('image/png');
  }finally{bitmap.close();}
-}
-async function upload(data){
- const res=await fetch('/api/sd/comfy/tatkana-image',{method:'POST',headers:ctx().getRequestHeaders(),body:JSON.stringify({png:data.split(',')[1]})});
- if(!res.ok)throw Error('画像の登録に失敗しました。SillyTavernの再起動を確認してください（'+res.status+'）');
- return (await res.json()).name;
 }
 async function prepare(r){
  if(!r||r.ambiguous)return r;
@@ -131,7 +131,7 @@ function apply(w,r){
  }
  return JSON.stringify(graph);
 }
-globalThis.tatkanaCM={voice,image,apply,describe,prepare};
+const api={voice,image,apply,describe,prepare};
 // 2026-12-21 追加 持ち込み専用。キャラ、会話履歴、共通プロンプトを参照しない
 const pureStyles={
  anime:'Full-color Japanese 2D anime film still, completely hand-drawn cel animation. Crisp tapered colored outlines, simplified shapes, large expressive anime eyes, solid flat color fills, two-tone cel shadows, luminous vibrant colors, softly painted background. Preserve the original subject, pose, expression, composition and color palette. フルカラーの日本の劇場アニメ、鮮やかな色彩、セル塗り。',
@@ -214,11 +214,11 @@ function mountPure(box){
  const g=group();if(!g||working||dst.hidden||posted)return;
  busy(true);
  try{
- await globalThis.tatkanaPostImage(dst.src.split(',')[1],resultCaption,false);
+ await postImage(dst.src.split(',')[1],resultCaption,false);
  posted=true;status.textContent=g.name+' に追加しました';
  }catch(e){status.textContent=e.message;}finally{busy(false);}
  };
- globalThis.tatkanaCM.groupConvert=async(text,quiet)=>{
+ api.groupConvert=async(text,quiet)=>{
  const g=group(),v=g&&db().groupImages?.[g.id];
  if(!v)return null;
  const id=ctx().getCurrentChatId(),extra=(!text.trim()||text.trim()==='同じ設定')?v.extra:text.trim();
@@ -226,7 +226,7 @@ function mountPure(box){
  const graph=pureGraph(template,v.ref,v.w,v.h,v.mode,extra,v.amount,crypto.getRandomValues(new Uint32Array(1))[0]);
  const result=await post('generate',{url:'http://127.0.0.1:8188',prompt:JSON.stringify({prompt:graph})});
  if(group()?.id!==g.id||ctx().getCurrentChatId()!==id)throw Error('チャットが変わったため追加を中止しました');
- return globalThis.tatkanaPostImage(result.data,extra||v.styleName,quiet);
+ return postImage(result.data,extra||v.styleName,quiet);
  };
 
  const clear=()=>{posted=false;dst.hidden=link.hidden=true;dst.removeAttribute('src');link.removeAttribute('href');};
@@ -242,6 +242,7 @@ function mountPure(box){
  finally{file.value='';busy(false);}
  };
  async function post(action,data){
+ if(action==='workflow'&&data.file_name===refFlow)return loadTemplate();
  const res=await fetch('/api/sd/comfy/'+action,{method:'POST',headers:ctx().getRequestHeaders(),body:JSON.stringify(data)});
  if(!res.ok)throw Error('ComfyUI接続とワークフローを確認してください（'+res.status+'）');
  return res.json();
@@ -270,7 +271,7 @@ function mount(){
  init();
  const box=document.createElement('div');
  box.id='tatkanaCM';
- box.innerHTML=`<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>⚗ キャラクターマネージャー 1.5.1</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
+ box.innerHTML=`<div class="inline-drawer"><div class="inline-drawer-toggle inline-drawer-header"><b>⚗ キャラクターマネージャー 2.0.0-beta.1</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
  <div class="inline-drawer-content"><div class="cmPanel">
  <div class="cmLine"><select id="tcWho"></select><button class="menu_button" id="tcRefresh">再読込</button></div>
  <small id="tcId"></small><div id="tcFields"></div>
@@ -329,6 +330,14 @@ function mount(){
  const add=(k,title,arr,def='共通設定を使用',value=r[k])=>{
  const label=document.createElement('label'),s=document.createElement('select');
  label.textContent=title;
+ // 2026-12-23 追加 端末固有のファイル名は任意入力。モデル名には U: または C: を付ける。
+ if(['audio','ttsModel','ttsFlow','ref','model'].includes(k)){
+  const input=document.createElement('input'),list=document.createElement('datalist');
+  input.className='text_pole';input.placeholder=k==='model'?'U:拡散モデル / C:チェックポイント':def;
+  input.value=value||'';list.id='tatkana-options-'+k;input.setAttribute('list',list.id);
+  for(const item of arr)list.append(Array.isArray(item)?new Option(item[1],item[0]):new Option(item,item));
+  label.append(input,list);q('Fields').append(label);controls[k]=input;return;
+ }
  if(arr.length>24){
  const search=document.createElement('input');search.type='search';search.className='text_pole';search.placeholder='候補を絞り込む（'+arr.length+'件）';
  search.oninput=()=>{for(const o of s.options)o.hidden=!!o.value&&!o.text.toLowerCase().includes(search.value.toLowerCase());};
@@ -337,7 +346,7 @@ function mount(){
  label.append(s);q('Fields').append(label);
  fill(s,[['',def],...arr.map(x=>Array.isArray(x)?x:[x,x])],value);controls[k]=s;
  };
- add('profile','会話 ・ MMC 接続プロファイル',(ext().connectionManager?.profiles||[]).map(p=>p.name),'既定',mm()?.[a]);
+ add('profile','会話 ・ 接続プロファイル（ローカルOllama / MMC）',(ext().connectionManager?.profiles||[]).map(p=>p.name),'既定',mm()?.[a]);
  add('sound','音声 ・ 読み上げ',[['on','ON　個別指定'],['off','OFF']],'TTS設定に従う');
  add('audio','参照音声 ・ ComfyUI input',lists.audio||[],'選択してください');
  add('ttsFlow','音声ワークフロー',lists.speech||[],'夜ふかし座談会（標準）');
@@ -400,17 +409,17 @@ function mount(){
  const chars=ctx().characters.filter(x=>x?.avatar);
  fill(q('Who'),chars.map(x=>[x.avatar,x.name+'　·　'+x.avatar]),active()||chars[0]?.avatar);
  try{
- const res=await fetch('/api/sd/comfy/tatkana-list',{method:'POST',headers:ctx().getRequestHeaders(),body:'{}'});
- if(!res.ok)throw Error(res.status);lists=await res.json();say('候補を更新しました');
- }catch(e){say('候補取得エラー '+e.message+'　サーバーの再起動を確認してください');}
+ lists=await candidates();say(lists.unet?.length?'候補を更新しました':'ComfyUI候補未取得。接続・CORSを確認。ファイル名は手入力できます。');
+ }catch(e){say('候補取得エラー '+e.message);}
  render();
  }
  q('Who').onchange=()=>{render();say('')};q('Refresh').onclick=refresh;q('Undo').onclick=()=>{render();say('保存済みの内容に戻しました')};
  q('Save').onclick=async()=>{
- const r=card(a),m=mm();if(!r||!m)return say('MMCまたはキャラクターを再確認してください');
+ const r=card(a),m=mm();if(!r||!m)return say('キャラクターを再確認してください');
  const v=Object.fromEntries(Object.entries(controls).map(([k,s])=>[k,s.value]));
  if(v.sound==='on'&&!v.audio)return say('参照音声を選んでください');
  // 2026-12-21 変更 参照なしに戻しても保存したファイルを再利用可能
+ if(v.model&&!/^[UC]:.+/.test(v.model))return say('モデル名の先頭に U: または C: を付けてください');
  const pick=controls.refMode.pick;
  if(v.refMode==='input'&&!v.ref)return say('ComfyUI input の画像を選んでください');
  if(v.refMode==='file'){
@@ -428,9 +437,9 @@ function mount(){
  pick.data=null;pick.nextElementSibling.textContent=v.fileLabel;pick.value='';
  }
 
- if(v.sound==='on'&&!lists.audio?.includes(v.audio))return say('参照音声が見つかりません');
+ // 2026-12-23 変更 未取得の音声候補は手入力を許可。
  if(v.profile)m[a]=v.profile;else delete m[a];delete v.profile;
- const legacy=ext().multi_model_chat.legacyNameProfiles;if(legacy)delete legacy[ctx().characters.find(x=>x.avatar===a)?.name];
+ const legacy=ext().multi_model_chat?.legacyNameProfiles;if(legacy)delete legacy[ctx().characters.find(x=>x.avatar===a)?.name];
  Object.assign(r,v);
  for(const el of document.querySelectorAll('#rm_group_members .mmc-profile-select')){
  const row=el.closest('[data-chid],[chid]');
@@ -442,6 +451,12 @@ function mount(){
  };
  box.querySelector('.inline-drawer-toggle').addEventListener('click',()=>{if(!box.querySelector('.inline-drawer-content').offsetHeight||!a)refresh()},{capture:true});
 }
-jQuery(mount);
+// 2026-12-23 追加 外部拡張として各機能を登録。
+jQuery(()=>{
+ mount();
+ installChat(ctx,mm);
+ installImages(api);
+ installVoice(ctx,voice).catch(e=>console.warn('[tatkana] TTS未登録',e));
+});
 
 
