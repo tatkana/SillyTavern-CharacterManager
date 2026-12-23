@@ -1,3 +1,4 @@
+import {ui} from './ui.js';
 // 2026-12-23 追加 標準のワークフローAPIとローカルComfyUIを使用。サーバーの独自ルートは不要。
 import {saveBase64AsFile} from '../../../utils.js';
 import {getMessageTimeStamp} from '../../../RossAscends-mods.js';
@@ -9,21 +10,21 @@ const ref='tatkana_Z-Image_参照画像.json';
 const endpoint='/api/sd/comfy/workflow';
 export async function loadTemplate(){
     const response=await fetch(new URL('./reference.json',import.meta.url));
-    if(!response.ok)throw Error('reference.json が見つかりません');
+    if(!response.ok)throw Error(ui("reference.json が見つかりません", "Missing reference.json"));
     return response.text();
 }
 export async function upload(data){
-    if(!local())throw Error('画像登録はローカルPC専用です');
-    if(!data.startsWith('data:image/png;base64,') || data.length>12582912)throw Error('PNGの容量を確認してください');
+    if(!local())throw Error(ui("画像登録はローカルPC専用です", "Image uploads require a local connection"));
+    if(!data.startsWith('data:image/png;base64,') || data.length>12582912)throw Error(ui("PNGの容量を確認してください", "Check the PNG file size"));
     const bytes=Uint8Array.from(atob(data.split(',')[1]),x=>x.charCodeAt(0));
     const form=new FormData();
     form.append('image',new Blob([bytes],{type:'image/png'}),'tatkana_'+crypto.randomUUID()+'.png');
     const r=await fetch(base+'/upload/image',{method:'POST',body:form,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000)}).catch(()=>{
-        throw Error('ComfyUI接続とCORS許可元を確認してください '+location.origin);
+        throw Error(ui("ComfyUI接続とCORS許可元を確認してください ", "Check ComfyUI and its allowed CORS origin: ")+location.origin);
     });
-    if(!r.ok)throw Error('ComfyUI画像登録失敗 '+r.status);
+    if(!r.ok)throw Error(ui("ComfyUI画像登録失敗 ", "ComfyUI upload failed: ")+r.status);
     const result=await r.json();
-    if(!result.name)throw Error('ComfyUIから画像名が返りませんでした');
+    if(!result.name)throw Error(ui("ComfyUIから画像名が返りませんでした", "ComfyUI returned no filename"));
     return result.name;
 }
 export async function candidates(){
@@ -46,9 +47,9 @@ export async function candidates(){
 }
 export async function postImage(data,caption,quiet=false){
     const c=ctx(),id=c.getCurrentChatId();
-    if(!c.groupId||!id)throw Error('グループを開いてください');
+    if(!c.groupId||!id)throw Error(ui("グループを開いてください", "Open a group first"));
     const url=await saveBase64AsFile(data,String(c.groupId),'Convert_'+crypto.randomUUID(),'png');
-    if(ctx().groupId!==c.groupId||ctx().getCurrentChatId()!==id)throw Error('チャットが変わりました');
+    if(ctx().groupId!==c.groupId||ctx().getCurrentChatId()!==id)throw Error(ui("チャットが変わりました", "Chat changed"));
     if(!quiet){
         const m={name:'SillyTavern System',is_user:false,is_system:true,send_date:getMessageTimeStamp(),mes:caption,
             extra:{media:[{url,type:MEDIA_TYPE.IMAGE,title:caption,source:MEDIA_SOURCE.GENERATED}],media_index:0,media_display:MEDIA_DISPLAY.GALLERY,inline_image:false}};
@@ -78,7 +79,7 @@ export function installImages(cm){
                 const result=await cm.groupConvert?.(String(trigger??''),/^(true|1|yes|on)$/i.test(args?.quiet));
                 if(result!=null)return result;
             }
-            if(enabled()&&cm.image(String(trigger??'')).picture==='off'){toastr.info('このキャラの画像生成はOFFです');return '';}
+            if(enabled()&&cm.image(String(trigger??'')).picture==='off'){toastr.info(ui("このキャラの画像生成はOFFです", "Image generation is disabled for this character"));return '';}
             return original.apply(this,arguments);
         };
         cmd.callback.tatkana=true;
@@ -90,7 +91,7 @@ export function installImages(cm){
         job=null;
         if(!enabled())return;
         const r=cm.image(String(ev.trigger??''));
-        if(r.ambiguous){toastr.warning('複数の名前が一致したため共通設定を使います');return;}
+        if(r.ambiguous){toastr.warning(ui("複数の名前が一致したため共通設定を使います", "Multiple matching names. Using shared settings."));return;}
         ev.prompt=cm.describe(ev.prompt,r);
         if(!r.model&&!r.workflow&&!r.refMode&&!r.ref&&r.picture!=='off')return;
         const current=job={r,workflow:ctx().extensionSettings.sd.comfy_workflow};
@@ -101,7 +102,7 @@ export function installImages(cm){
         if(!job||url!==endpoint||init?.method!=='POST'||!enabled()||
             init.body!==JSON.stringify({file_name:job.workflow}))return original.apply(this,arguments);
         const current=job;job=null;
-        if(current.r.picture==='off')throw Error('このキャラの画像生成はOFFです');
+        if(current.r.picture==='off')throw Error(ui("このキャラの画像生成はOFFです", "Image generation is disabled for this character"));
         const r=await cm.prepare(current.r);
         const file=r.workflow||current.workflow;
         let graph;

@@ -1,3 +1,4 @@
+import {ui} from './ui.js';
 // 2026-12-23 追加 標準版の生成イベントと、対象リクエストに限定したローカルOllama接続。
 const local = url => /^http:\/\/(127\.0\.0\.1|localhost):11434\/v1\/?$/.test(url);
 export function installChat(ctx, profiles) {
@@ -36,7 +37,7 @@ export function installChat(ctx, profiles) {
         pending=undefined;
         const current=ctx();
         if(current.chat!==job.c.chat || current.groupId!==job.c.groupId || current.characters[current.characterId]?.avatar!==job.avatar)
-            throw Error('会話対象が変わったため生成を中止しました');
+            throw Error(ui("会話対象が変わったため生成を中止しました", "Chat target changed. Generation cancelled."));
         const result=await answer(job.c,job.kind,job.data,init);
         if(job.data.stream) return new Response('data: '+JSON.stringify(result)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
         return Response.json(result);
@@ -82,7 +83,7 @@ async function answer(c,kind,data,abortController){
             transcript.unshift(line.slice(0, remaining));
             remaining -= line.length + 1;
         }
-        if (!transcript.length) throw new Error('実験モードでは最初にお題を入力してください。');
+        if (!transcript.length) throw new Error(ui("実験モードでは最初にお題を入力してください。", "Enter a topic first in experiment mode."));
     }
     const userText = experiment ? transcript.join('\n') + '\n' + speaker + '：' : data.prompt + (free ? '' : focus) + (cafeDirect ? '\n一対一の会話です。ユーザーにだけ返事をしてください。' : '');
     const messages = [{ role: 'system', content: instruction }, { role: 'user', content: userText }];
@@ -119,15 +120,15 @@ async function answer(c,kind,data,abortController){
         const result = await reply.json();
         // 2026-12-19 変更：モデルごとの回答本文だけを取り出す。
         const text = (muse ? result.response : result.message?.content)?.trim();
-        if (!reply.ok || !text) throw new Error(result.error || 'Ollama: 返信本文が空です (' + result.done_reason + ')');
+        if (!reply.ok || !text) throw new Error(result.error || ui("Ollama: 返信本文が空です (", "Ollama: empty reply (") + result.done_reason + ')');
         // 2026-12-19 追加：直近の自分の台詞と同じなら一度だけ再生成する。
         // 2026-12-23 追加 既存の重複検出と再生成枠を共有し、異常文を履歴へ渡さない。
         if (guard && isLoop(text)) {
-            if (attempt) throw new Error(speaker + '：連続反復が再発したため、この回答の生成を中止しました。');
+            if (attempt) throw new Error(speaker + ui("：連続反復が再発したため、この回答の生成を中止しました。", ": Repetition persisted. Generation stopped."));
             continue;
         }
         if (roundtable && previous.has(normalize(text))) {
-            if (attempt) throw new Error('同じ台詞が続いたため、再生成を止めました。');
+            if (attempt) throw new Error(ui("同じ台詞が続いたため、再生成を止めました。", "Duplicate reply. Stopped retrying."));
             continue;
         }
         return { model: result.model, choices: [{ index: 0, text, finish_reason: result.done_reason }] };

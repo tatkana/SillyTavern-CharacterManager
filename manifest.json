@@ -1,12 +1,12 @@
 {
-  "display_name": "tatkana Lab キャラクターマネージャー",
+  "display_name": "tatkana Lab Character Manager",
   "loading_order": 9,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "tatkana Lab",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "hooks": {
     "activate": "registerVoice"
   }

@@ -1,8 +1,10 @@
 # SillyTavern Character Manager
 
-tatkana Lab · 2.0.0-beta.2 · 2026-12-23
+tatkana Lab · 2.0.0-beta.3 · 2026-12-23
 
 標準の SillyTavern 1.19.1 向けローカルPC用拡張です。本体ファイルの編集、サーバープラグイン、Multi-Model Chat（MMC）は不要です。会話・音声・画像のサービスは別途用意してください。
+
+表示はSillyTavernの言語設定に従います。日本語以外では英語を表示します。モデルに渡す指示は従来通りです。
 
 ## 導入
 
@@ -42,6 +44,6 @@ tatkana Lab · 2.0.0-beta.2 · 2026-12-23
 
 ## English
 
-Local-only beta for stock SillyTavern 1.19.1. Extract into data/default-user/extensions/tatkana-manager and reload. No core patches or MMC required. Local Ollama Generic text completion, ComfyUI and an Irodori bridge are separate services. Tested locally with three Ollama models and an Irodori bridge. Long unattended sessions remain untested.
+The interface follows the SillyTavern language setting (Japanese or English fallback). Conversation instructions remain in Japanese. Local-only beta for stock SillyTavern 1.19.1. Extract into data/default-user/extensions/tatkana-manager and reload. No core patches or MMC required. Local Ollama Generic text completion, ComfyUI and an Irodori bridge are separate services. Tested locally with three Ollama models and an Irodori bridge. Long unattended sessions remain untested.
 
 License: AGPL-3.0 (LICENSE.txt).
